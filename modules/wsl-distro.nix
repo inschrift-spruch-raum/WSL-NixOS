@@ -66,6 +66,32 @@ let
       fi
 
     '';
+
+  wslMesaOverlay = final: prev: {
+    mesa = prev.runCommandLocal prev.mesa.name
+      {
+        nativeBuildInputs = [
+          prev.findutils
+          prev.gnused
+          prev.patchelf
+        ];
+        inherit (prev.mesa) meta passthru;
+      } ''
+      mkdir -p "$out"
+      cp -a ${prev.mesa}/. "$out/"
+      chmod u+w "$out/lib/libvulkan_dzn.so" "$out/share/vulkan/icd.d"
+      find "$out/share/vulkan/icd.d" -name 'dzn_icd.*.json' -exec chmod u+w {} +
+
+      patchelf \
+        --add-rpath "/run/opengl-driver/lib" \
+        "$out/lib/libvulkan_dzn.so"
+
+      find "$out/share/vulkan/icd.d" -name 'dzn_icd.*.json' \
+        -exec sed -i \
+          "s|${prev.mesa}/lib/libvulkan_dzn.so|$out/lib/libvulkan_dzn.so|" \
+          {} +
+    '';
+  };
 in
 {
   options.wsl = with types; {
@@ -141,6 +167,8 @@ in
       modprobeConfig.enable = false;
     };
     system.build.installBootLoader = "${pkgs.coreutils}/bin/true";
+
+    nixpkgs.overlays = mkIf cfg.useWindowsDriver [ wslMesaOverlay ];
 
     # WSL does not support virtual consoles
     console.enable = false;
