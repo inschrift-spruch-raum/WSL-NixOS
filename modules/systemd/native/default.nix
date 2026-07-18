@@ -62,6 +62,9 @@ with lib; {
         variables.PATH = [ "$PATH" ];
         extraInit = ''
           eval $(${config.system.build.nativeUtils}/bin/split-path --automount-root="${cfg.wslConf.automount.root}" ${lib.optionalString cfg.interop.includePath "--include-interop"})
+          ${lib.optionalString cfg.useWindowsDriver ''
+            export PATH="$(printf '%s\n' "$PATH" | ${pkgs.gnused}/bin/sed 's|:/usr/lib/wsl/lib:|:|')"
+          ''}
         '';
       };
     };
