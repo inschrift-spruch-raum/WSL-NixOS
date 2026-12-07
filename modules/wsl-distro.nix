@@ -47,14 +47,6 @@ let
 
       runtimeDependencies=( "$out" )
       autoPatchelf "$out"
-
-      for executable in "$out/bin"/*; do
-        readelf --program-headers "$executable" 2>/dev/null |
-          grep -Fq "Requesting program interpreter" || continue
-        rpath=$(patchelf --print-rpath "$executable")
-        patchelf --force-rpath --set-rpath "$rpath" "$executable"
-      done
-
     '';
 
   wslMesaOverlay = final: prev: {
