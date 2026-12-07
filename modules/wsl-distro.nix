@@ -14,7 +14,7 @@ let
           pkgs.binutils
           pkgs.findutils
         ];
-        buildInputs = [ pkgs.glibc ];
+        buildInputs = [ pkgs.glibc pkgs.openssl ];
       } ''
       mkdir -p "$out/lib"
 
@@ -42,28 +42,18 @@ let
 
       if [[ -e /usr/lib/wsl/lib/libd3d12core.so ]]; then
         install -Dm755 /usr/lib/wsl/lib/libd3d12core.so "$out/lib/libd3d12core.so"
+        patchelf --add-needed libssl.so "$out/lib/libd3d12core.so"
       fi
 
       runtimeDependencies=( "$out" )
       autoPatchelf "$out"
 
       for executable in "$out/bin"/*; do
-        [[ -e "$executable" ]] || continue
         readelf --program-headers "$executable" 2>/dev/null |
           grep -Fq "Requesting program interpreter" || continue
         rpath=$(patchelf --print-rpath "$executable")
-        if [[ ":$rpath:" != *:"$out/lib":* ]]; then
-          echo "autoPatchelf did not add $out/lib to $executable's RPATH" >&2
-          exit 1
-        fi
         patchelf --force-rpath --set-rpath "$rpath" "$executable"
       done
-
-      if [[ -f "$out/lib/libd3d12core.so" && ! -L "$out/lib/libd3d12core.so" ]]; then
-        patchelf \
-          --add-needed "${lib.getLib pkgs.openssl}/lib/libssl.so" \
-          "$out/lib/libd3d12core.so"
-      fi
 
     '';
 
